@@ -1,3 +1,10 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "farmadata-logo",
+      "description": "FarmaData Analytics Logo",
+      "imageUrl": "https://picsum.photos/seed/farmadata/200/50",
+      "imageHint": "medical pharmacy"
+    }
+  ]
 }

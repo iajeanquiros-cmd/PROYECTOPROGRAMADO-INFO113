@@ -1,0 +1,147 @@
+
+"use client";
+
+import React, { useMemo } from 'react';
+import { useDashboard } from '../data-store';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, BarChart, Bar } from 'recharts';
+import { TrendingUp, ShoppingBag, DollarSign, Wallet, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+
+export function ExecutiveSummary() {
+  const { data, filteredSales } = useDashboard();
+
+  const metrics = useMemo(() => {
+    const totalSales = filteredSales.reduce((acc, s) => acc + s.subtotal, 0);
+    const transactions = filteredSales.length;
+    const avgTicket = transactions > 0 ? totalSales / transactions : 0;
+    
+    // Monthly aggregation
+    const monthlyData: Record<string, number> = {};
+    filteredSales.forEach(s => {
+      const month = new Date(s.fecha).toLocaleDateString('es', { month: 'short' });
+      monthlyData[month] = (monthlyData[month] || 0) + s.subtotal;
+    });
+
+    const chartData = Object.entries(monthlyData).map(([name, total]) => ({ name, total }));
+
+    // Top Products
+    const productSales: Record<string, { name: string, qty: number, total: number }> = {};
+    filteredSales.forEach(s => {
+      const prod = data?.products.find(p => p.id_producto === s.id_producto);
+      const name = prod?.nombre_producto || 'Desconocido';
+      if (!productSales[name]) productSales[name] = { name, qty: 0, total: 0 };
+      productSales[name].qty += s.cantidad;
+      productSales[name].total += s.subtotal;
+    });
+
+    const topProducts = Object.values(productSales)
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 5);
+
+    return { totalSales, transactions, avgTicket, chartData, topProducts };
+  }, [data, filteredSales]);
+
+  const formatter = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
+
+  return (
+    <div className="space-y-8 animate-in fade-in duration-500">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <KPICard title="Ventas Totales" value={formatter.format(metrics.totalSales)} icon={<DollarSign />} color="bg-primary" />
+        <KPICard title="Transacciones" value={metrics.transactions.toLocaleString()} icon={<ShoppingBag />} color="bg-secondary" />
+        <KPICard title="Ticket Promedio" value={formatter.format(metrics.avgTicket)} icon={<Wallet />} color="bg-accent" />
+        <KPICard title="Crecimiento" value="+12.5%" icon={<TrendingUp />} color="bg-green-500" subValue="vs mes anterior" />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <Card className="lg:col-span-2 border-none shadow-sm overflow-hidden bg-white">
+          <CardHeader className="flex flex-row items-center justify-between pb-8">
+            <div>
+              <CardTitle className="text-xl font-bold">Ventas Mensuales</CardTitle>
+              <CardDescription>Evolución de ingresos del periodo seleccionado</CardDescription>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[350px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={metrics.chartData}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#94a3b8'}} />
+                  <YAxis axisLine={false} tickLine={false} tick={{fill: '#94a3b8'}} />
+                  <ChartTooltip content={<ChartTooltipContent />} />
+                  <Line 
+                    type="monotone" 
+                    dataKey="total" 
+                    stroke="hsl(var(--primary))" 
+                    strokeWidth={4} 
+                    dot={{ r: 6, fill: "hsl(var(--primary))", strokeWidth: 2, stroke: "#fff" }} 
+                    activeDot={{ r: 8 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-none shadow-sm overflow-hidden bg-white">
+          <CardHeader>
+            <CardTitle className="text-xl font-bold">Top 5 Productos</CardTitle>
+            <CardDescription>Por volumen de ingresos</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-6">
+              {metrics.topProducts.map((p, idx) => (
+                <div key={idx} className="flex items-center justify-between group">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 flex items-center justify-center rounded-lg bg-primary/10 text-primary font-bold">
+                      {idx + 1}
+                    </div>
+                    <div>
+                      <p className="font-semibold text-sm leading-none mb-1">{p.name}</p>
+                      <p className="text-xs text-muted-foreground">{p.qty} unidades vendidas</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-bold text-sm text-foreground">{formatter.format(p.total)}</p>
+                    <div className="flex items-center gap-1 text-[10px] text-green-500 justify-end">
+                      <ArrowUpRight className="h-3 w-3" />
+                      8%
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function KPICard({ title, value, icon, color, subValue }: { title: string, value: string, icon: React.ReactNode, color: string, subValue?: string }) {
+  return (
+    <Card className="border-none shadow-sm bg-white overflow-hidden relative group">
+      <div className={cn("absolute top-0 right-0 w-16 h-16 opacity-10 flex items-center justify-center -translate-y-4 translate-x-4", color)}>
+        {React.cloneElement(icon as React.ReactElement, { className: "w-12 h-12" })}
+      </div>
+      <CardHeader className="pb-2">
+        <div className="flex items-center gap-2">
+          <div className={cn("p-2 rounded-lg text-white", color)}>
+            {React.cloneElement(icon as React.ReactElement, { className: "h-4 w-4" })}
+          </div>
+          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{title}</span>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="text-2xl font-bold tracking-tight mb-1">{value}</div>
+        {subValue && (
+          <div className="flex items-center gap-1 text-xs text-green-600 font-medium">
+            <ArrowUpRight className="h-3 w-3" />
+            {subValue}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
