@@ -4,24 +4,34 @@
 import React, { useMemo } from 'react';
 import { useDashboard } from '../data-store';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, ResponsiveContainer, BarChart, Bar } from 'recharts';
-import { TrendingUp, ShoppingBag, DollarSign, Wallet, ArrowUpRight, ArrowDownRight } from 'lucide-react';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid } from 'recharts';
+import { TrendingUp, ShoppingBag, DollarSign, Wallet, ArrowUpRight } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+const chartConfig = {
+  total: {
+    label: "Ventas Totales",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig;
 
 export function ExecutiveSummary() {
   const { data, filteredSales } = useDashboard();
 
   const metrics = useMemo(() => {
-    const totalSales = filteredSales.reduce((acc, s) => acc + s.subtotal, 0);
+    const totalSales = filteredSales.reduce((acc, s) => acc + (Number(s.subtotal) || 0), 0);
     const transactions = filteredSales.length;
     const avgTicket = transactions > 0 ? totalSales / transactions : 0;
     
     // Monthly aggregation
     const monthlyData: Record<string, number> = {};
     filteredSales.forEach(s => {
-      const month = new Date(s.fecha).toLocaleDateString('es', { month: 'short' });
-      monthlyData[month] = (monthlyData[month] || 0) + s.subtotal;
+      const date = new Date(s.fecha);
+      const month = isNaN(date.getTime()) 
+        ? 'Desconocido' 
+        : date.toLocaleDateString('es', { month: 'short' });
+      monthlyData[month] = (monthlyData[month] || 0) + (Number(s.subtotal) || 0);
     });
 
     const chartData = Object.entries(monthlyData).map(([name, total]) => ({ name, total }));
@@ -32,8 +42,8 @@ export function ExecutiveSummary() {
       const prod = data?.products.find(p => p.id_producto === s.id_producto);
       const name = prod?.nombre_producto || 'Desconocido';
       if (!productSales[name]) productSales[name] = { name, qty: 0, total: 0 };
-      productSales[name].qty += s.cantidad;
-      productSales[name].total += s.subtotal;
+      productSales[name].qty += (Number(s.cantidad) || 0);
+      productSales[name].total += (Number(s.subtotal) || 0);
     });
 
     const topProducts = Object.values(productSales)
@@ -63,24 +73,36 @@ export function ExecutiveSummary() {
             </div>
           </CardHeader>
           <CardContent>
-            <div className="h-[350px] w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={metrics.chartData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                  <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#94a3b8'}} />
-                  <YAxis axisLine={false} tickLine={false} tick={{fill: '#94a3b8'}} />
-                  <ChartTooltip content={<ChartTooltipContent />} />
-                  <Line 
-                    type="monotone" 
-                    dataKey="total" 
-                    stroke="hsl(var(--primary))" 
-                    strokeWidth={4} 
-                    dot={{ r: 6, fill: "hsl(var(--primary))", strokeWidth: 2, stroke: "#fff" }} 
-                    activeDot={{ r: 8 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
+            <ChartContainer config={chartConfig} className="h-[350px] w-full">
+              <LineChart 
+                data={metrics.chartData}
+                margin={{ top: 5, right: 10, left: 10, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis 
+                  dataKey="name" 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{fill: '#94a3b8'}} 
+                />
+                <YAxis 
+                  axisLine={false} 
+                  tickLine={false} 
+                  tick={{fill: '#94a3b8'}} 
+                  tickFormatter={(val) => `$${(val / 1000000).toFixed(1)}M`}
+                />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <Line 
+                  type="monotone" 
+                  dataKey="total" 
+                  name="total"
+                  stroke="hsl(var(--primary))" 
+                  strokeWidth={4} 
+                  dot={{ r: 6, fill: "hsl(var(--primary))", strokeWidth: 2, stroke: "#fff" }} 
+                  activeDot={{ r: 8 }}
+                />
+              </LineChart>
+            </ChartContainer>
           </CardContent>
         </Card>
 
@@ -123,12 +145,12 @@ function KPICard({ title, value, icon, color, subValue }: { title: string, value
   return (
     <Card className="border-none shadow-sm bg-white overflow-hidden relative group">
       <div className={cn("absolute top-0 right-0 w-16 h-16 opacity-10 flex items-center justify-center -translate-y-4 translate-x-4", color)}>
-        {React.cloneElement(icon as React.ReactElement, { className: "w-12 h-12" })}
+        {React.isValidElement(icon) && React.cloneElement(icon as React.ReactElement, { className: "w-12 h-12" })}
       </div>
       <CardHeader className="pb-2">
         <div className="flex items-center gap-2">
           <div className={cn("p-2 rounded-lg text-white", color)}>
-            {React.cloneElement(icon as React.ReactElement, { className: "h-4 w-4" })}
+            {React.isValidElement(icon) && React.cloneElement(icon as React.ReactElement, { className: "h-4 w-4" })}
           </div>
           <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{title}</span>
         </div>
