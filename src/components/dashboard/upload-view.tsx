@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState } from 'react';
@@ -116,7 +115,7 @@ export function UploadView() {
             Configuración de Datos
           </CardTitle>
           <CardDescription>
-            Sube los 6 archivos CSV requeridos para activar el análisis. Todos los archivos deben seguir la estructura definida.
+            Sube los 6 archivos CSV requeridos para activar el análisis de FarmaData Analytics.
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-6">
@@ -157,8 +156,8 @@ export function UploadView() {
               <AlertCircle className="h-4 w-4" />
               <AlertTitle>Se encontraron errores de validación</AlertTitle>
               <AlertDescription className="max-h-40 overflow-y-auto mt-2 space-y-1">
-                {errors.slice(0, 5).map((err, idx) => <p key={idx} className="text-xs">• {err}</p>)}
-                {errors.length > 5 && <p className="text-xs font-bold">Y {errors.length - 5} errores más...</p>}
+                {errors.slice(0, 10).map((err, idx) => <p key={idx} className="text-xs">• {err}</p>)}
+                {errors.length > 10 && <p className="text-xs font-bold">Y {errors.length - 10} errores más...</p>}
               </AlertDescription>
             </Alert>
           )}
