@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState, useEffect } from "react";
 import { useDashboard } from "./data-store";
 import {
   Select,
@@ -27,6 +27,12 @@ import { es } from "date-fns/locale";
 
 export function DashboardFilters() {
   const { data, filters, setFilters } = useDashboard();
+  const [mounted, setMounted] = useState(false);
+
+  // Evitar errores de hidratación con fechas dinámicas
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const handleDateChange = (
     range: { from: Date | undefined; to: Date | undefined } | undefined
@@ -48,12 +54,14 @@ export function DashboardFilters() {
     });
   };
 
+  if (!mounted) return null;
+
   return (
     <div className="flex flex-wrap items-center gap-4 mb-8 bg-white/50 p-4 rounded-2xl border border-primary/10 backdrop-blur-sm">
       <div className="flex items-center gap-2">
         <MapPin className="text-primary h-5 w-5" />
         <Select value={filters.sucursal} onValueChange={handleSucursalChange}>
-          <SelectTrigger className="w-[200px] h-11 bg-white">
+          <SelectTrigger className="w-[200px] h-11 bg-white border-primary/20 hover:border-primary transition-colors">
             <SelectValue placeholder="Todas las sucursales" />
           </SelectTrigger>
           <SelectContent>
@@ -73,20 +81,20 @@ export function DashboardFilters() {
           <PopoverTrigger asChild>
             <Button
               variant="outline"
-              className="w-[300px] h-11 justify-start text-left font-normal bg-white"
+              className="w-[300px] h-11 justify-start text-left font-normal bg-white border-primary/20 hover:border-primary transition-colors"
             >
               <CalendarIcon className="mr-2 h-4 w-4" />
               {filters.dateRange.from ? (
                 filters.dateRange.to ? (
                   <>
-                    {format(filters.dateRange.from, "LLL dd, y", { locale: es })}{" "}
-                    - {format(filters.dateRange.to, "LLL dd, y", { locale: es })}
+                    {format(filters.dateRange.from, "dd LLL y", { locale: es })}{" "}
+                    - {format(filters.dateRange.to, "dd LLL y", { locale: es })}
                   </>
                 ) : (
-                  format(filters.dateRange.from, "LLL dd, y", { locale: es })
+                  format(filters.dateRange.from, "dd LLL y", { locale: es })
                 )
               ) : (
-                <span>Rango de fechas</span>
+                <span>Filtrar por rango de fechas</span>
               )}
             </Button>
           </PopoverTrigger>
@@ -94,12 +102,13 @@ export function DashboardFilters() {
             <Calendar
               initialFocus
               mode="range"
-              defaultMonth={filters.dateRange.from || new Date()}
+              defaultMonth={filters.dateRange.from || new Date(2025, 0)}
               selected={filters.dateRange}
               onSelect={handleDateChange as any}
               numberOfMonths={2}
               locale={es}
               showOutsideDays={true}
+              weekStartsOn={1} // Lunes como primer día de la semana
             />
           </PopoverContent>
         </Popover>
@@ -107,7 +116,7 @@ export function DashboardFilters() {
 
       <Button
         variant="ghost"
-        className="h-11 text-muted-foreground hover:text-destructive gap-2"
+        className="h-11 text-muted-foreground hover:text-destructive hover:bg-destructive/5 gap-2 transition-all"
         onClick={clearFilters}
       >
         <FilterX className="h-4 w-4" />
