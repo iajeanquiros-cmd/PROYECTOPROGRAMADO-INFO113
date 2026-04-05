@@ -1,4 +1,3 @@
-
 "use client"
 
 import * as React from "react"
@@ -20,17 +19,15 @@ function Calendar({
     <DayPicker
       showOutsideDays={showOutsideDays}
       className={cn("p-3", className)}
-      // Habilitamos la navegación por dropdowns para mes y año
       captionLayout="dropdown"
-      // Definimos un rango razonable para el selector de años
       startMonth={new Date(2020, 0)}
       endMonth={new Date(2030, 11)}
       classNames={{
         months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
         month: "space-y-4",
         caption: "flex justify-center pt-1 relative items-center gap-1",
-        caption_label: "text-sm font-medium hidden", // Ocultamos el label estático si usamos dropdowns
-        caption_dropdowns: "flex justify-center gap-1 items-center z-10",
+        caption_label: "text-sm font-medium hidden",
+        caption_dropdowns: "flex justify-center gap-2 items-center z-10",
         nav: "space-x-1 flex items-center",
         nav_button: cn(
           buttonVariants({ variant: "outline" }),
@@ -39,11 +36,11 @@ function Calendar({
         nav_button_previous: "absolute left-1",
         nav_button_next: "absolute right-1",
         table: "w-full border-collapse space-y-1",
-        head_row: "flex",
+        head_row: "flex w-full justify-between mb-2",
         head_cell:
-          "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem] text-center uppercase",
-        row: "flex w-full mt-2",
-        cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-outside)]:bg-accent/50 [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
+          "text-muted-foreground rounded-md w-9 font-normal text-[0.8rem] text-center uppercase flex-1",
+        row: "flex w-full mt-1 justify-between",
+        cell: "h-9 w-9 text-center text-sm p-0 relative [&:has([aria-selected].day-range-end)]:rounded-r-md [&:has([aria-selected].day-outside)]:bg-accent/50 [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20 flex-1",
         day: cn(
           buttonVariants({ variant: "ghost" }),
           "h-9 w-9 p-0 font-normal aria-selected:opacity-100 flex items-center justify-center text-center mx-auto"
@@ -58,8 +55,7 @@ function Calendar({
         day_range_middle:
           "aria-selected:bg-accent aria-selected:text-accent-foreground",
         day_hidden: "invisible",
-        // Estilos para los dropdowns de mes/año
-        dropdown: "bg-background border rounded-md px-1 py-0.5 text-xs font-medium focus:ring-2 focus:ring-primary outline-none cursor-pointer",
+        dropdown: "bg-background border rounded-md px-1 py-1 text-xs font-medium focus:ring-2 focus:ring-primary outline-none cursor-pointer hover:bg-accent transition-colors",
         ...classNames,
       }}
       components={{

@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useRef, useEffect } from 'react';
@@ -41,15 +40,16 @@ export function AIAssistant() {
     setLoading(true);
 
     try {
-      // Calculate more detailed context for the AI
+      // Calculamos métricas detalladas para darle "cerebro" a la IA
       const branchMetrics = data.sucursales.map(s => {
         const branchSales = filteredSales.filter(sale => String(sale.id_sucursal) === String(s.id_sucursal));
         return {
           nombre: s.nombre_sucursal,
           total_ventas: branchSales.reduce((acc, sale) => acc + (Number(sale.subtotal) || 0), 0),
-          transacciones: branchSales.length
+          transacciones: branchSales.length,
+          ticket_promedio: branchSales.length > 0 ? branchSales.reduce((acc, sale) => acc + (Number(sale.subtotal) || 0), 0) / branchSales.length : 0
         };
-      });
+      }).sort((a, b) => b.total_ventas - a.total_ventas);
 
       const categoryMetrics = data.categories.map(c => {
         const catProducts = data.products.filter(p => String(p.id_categoria) === String(c.id_categoria));
@@ -57,9 +57,10 @@ export function AIAssistant() {
         const catSales = filteredSales.filter(sale => catProductIds.has(sale.id_producto));
         return {
           nombre: c.nombre_categoria,
-          total_ventas: catSales.reduce((acc, sale) => acc + (Number(sale.subtotal) || 0), 0)
+          total_ventas: catSales.reduce((acc, sale) => acc + (Number(sale.subtotal) || 0), 0),
+          cantidad_vendida: catSales.reduce((acc, sale) => acc + (Number(sale.cantidad) || 0), 0)
         };
-      });
+      }).sort((a, b) => b.total_ventas - a.total_ventas);
 
       const topProducts = data.products.map(p => {
         const pSales = filteredSales.filter(sale => String(sale.id_producto) === String(p.id_producto));
@@ -68,20 +69,21 @@ export function AIAssistant() {
           total_ventas: pSales.reduce((acc, sale) => acc + (Number(sale.subtotal) || 0), 0),
           cantidad: pSales.reduce((acc, sale) => acc + (Number(sale.cantidad) || 0), 0)
         };
-      }).sort((a, b) => b.total_ventas - a.total_ventas).slice(0, 10);
+      }).sort((a, b) => b.total_ventas - a.total_ventas).slice(0, 15);
 
       const summaryContext = {
-        resumen_general: {
+        resumen_ejecutivo: {
           ventas_totales: filteredSales.reduce((acc, s) => acc + (Number(s.subtotal) || 0), 0),
-          transacciones: filteredSales.length,
-          filtro_sucursal_actual: filters.sucursal === 'all' ? 'Todas' : data.sucursales.find(s => String(s.id_sucursal) === filters.sucursal)?.nombre_sucursal
+          total_transacciones: filteredSales.length,
+          filtro_sucursal: filters.sucursal === 'all' ? 'Todas las sucursales' : data.sucursales.find(s => String(s.id_sucursal) === filters.sucursal)?.nombre_sucursal
         },
-        metricas_por_sucursal: branchMetrics,
-        metricas_por_categoria: categoryMetrics,
+        ranking_sucursales: branchMetrics,
+        ranking_categorias: categoryMetrics,
         productos_mas_vendidos: topProducts,
-        periodo: {
-          desde: filters.dateRange.from?.toLocaleDateString() || 'No definido',
-          hasta: filters.dateRange.to?.toLocaleDateString() || 'No definido'
+        filtros_actuales: {
+          sucursal: filters.sucursal,
+          desde: filters.dateRange.from?.toLocaleDateString() || 'Inicio de los tiempos',
+          hasta: filters.dateRange.to?.toLocaleDateString() || 'Hoy'
         }
       };
 
@@ -101,7 +103,7 @@ export function AIAssistant() {
       const errorMsg: Message = { 
         id: (Date.now() + 1).toString(), 
         role: 'assistant', 
-        content: 'Lo siento, hubo un error procesando tu consulta. Por favor intenta de nuevo.' 
+        content: 'Hubo un inconveniente al consultar los datos. Por favor, verifica la conexión e intenta de nuevo.' 
       };
       setMessages(prev => [...prev, errorMsg]);
     } finally {
@@ -113,23 +115,23 @@ export function AIAssistant() {
     return (
       <Card className="border-none shadow-sm bg-white p-12 text-center flex flex-col items-center gap-4">
         <BrainCircuit className="h-16 w-16 text-muted-foreground/30" />
-        <CardTitle>Asistente no disponible</CardTitle>
-        <CardDescription>Primero debes cargar los datos en la sección "Cargar Datos" para poder usar la IA.</CardDescription>
+        <CardTitle>Asistente FarmaData no disponible</CardTitle>
+        <CardDescription>Carga tus archivos CSV para que la IA pueda analizar tu operación en tiempo real.</CardDescription>
       </Card>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto h-[70vh] flex flex-col animate-in fade-in duration-700">
+    <div className="max-w-4xl mx-auto h-[75vh] flex flex-col animate-in fade-in duration-700">
       <Card className="flex-1 flex flex-col border-none shadow-xl bg-white overflow-hidden">
-        <CardHeader className="bg-primary text-primary-foreground py-4">
+        <CardHeader className="bg-primary text-primary-foreground py-5">
           <div className="flex items-center gap-3">
-            <div className="p-2 bg-white/20 rounded-lg">
-              <Sparkles className="h-5 w-5" />
+            <div className="p-2 bg-white/20 rounded-xl">
+              <Sparkles className="h-6 w-6" />
             </div>
             <div>
-              <CardTitle className="text-lg">Analista FarmaData AI</CardTitle>
-              <CardDescription className="text-primary-foreground/70 text-xs">Consultas en lenguaje natural sobre tu operación</CardDescription>
+              <CardTitle className="text-xl">Analista FarmaData AI</CardTitle>
+              <CardDescription className="text-primary-foreground/80 text-sm">IA entrenada para responder sobre tus ventas y sucursales</CardDescription>
             </div>
           </div>
         </CardHeader>
@@ -139,18 +141,18 @@ export function AIAssistant() {
             <div className="space-y-6">
               {messages.map((msg) => (
                 <div key={msg.id} className={cn(
-                  "flex items-start gap-3 animate-in fade-in slide-in-from-bottom-2",
+                  "flex items-start gap-3 animate-in fade-in slide-in-from-bottom-3",
                   msg.role === 'user' ? "flex-row-reverse" : ""
                 )}>
                   <div className={cn(
-                    "h-10 w-10 shrink-0 rounded-2xl flex items-center justify-center border",
-                    msg.role === 'assistant' ? "bg-primary/10 border-primary/20 text-primary" : "bg-slate-100 border-slate-200 text-slate-600"
+                    "h-10 w-10 shrink-0 rounded-2xl flex items-center justify-center border transition-all",
+                    msg.role === 'assistant' ? "bg-primary/10 border-primary/20 text-primary" : "bg-slate-100 border-slate-200 text-slate-600 shadow-inner"
                   )}>
                     {msg.role === 'assistant' ? <Bot className="h-6 w-6" /> : <User className="h-6 w-6" />}
                   </div>
                   <div className={cn(
-                    "max-w-[80%] rounded-2xl px-5 py-3 text-sm shadow-sm",
-                    msg.role === 'assistant' ? "bg-white text-foreground border border-slate-100" : "bg-primary text-primary-foreground"
+                    "max-w-[85%] rounded-2xl px-5 py-3 text-sm shadow-md",
+                    msg.role === 'assistant' ? "bg-white text-foreground border border-slate-100" : "bg-primary text-primary-foreground font-medium"
                   )}>
                     {msg.content}
                   </div>
@@ -161,9 +163,9 @@ export function AIAssistant() {
                   <div className="h-10 w-10 shrink-0 rounded-2xl bg-primary/10 flex items-center justify-center text-primary border border-primary/20">
                     <Bot className="h-6 w-6" />
                   </div>
-                  <div className="bg-white rounded-2xl px-5 py-3 text-sm border border-slate-100 shadow-sm flex items-center gap-2">
-                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                    <span>Analizando datos...</span>
+                  <div className="bg-white rounded-2xl px-5 py-3 text-sm border border-slate-100 shadow-md flex items-center gap-3">
+                    <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                    <span className="font-medium">Consultando registros FarmaData...</span>
                   </div>
                 </div>
               )}
@@ -171,11 +173,11 @@ export function AIAssistant() {
             </div>
           </ScrollArea>
 
-          <div className="p-4 border-t bg-slate-50">
-            <div className="flex gap-2">
+          <div className="p-6 border-t bg-slate-50/50">
+            <div className="flex gap-3">
               <Input 
-                placeholder="Pregunta sobre ventas, sucursales o rendimiento..." 
-                className="bg-white h-12 border-slate-200 focus-visible:ring-primary"
+                placeholder="Ej: ¿Cuál fue la sucursal que más vendió este mes?" 
+                className="bg-white h-13 border-slate-200 focus-visible:ring-primary shadow-sm"
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleSend()}
@@ -184,14 +186,17 @@ export function AIAssistant() {
               <Button 
                 onClick={handleSend} 
                 disabled={loading || !input.trim()}
-                className="h-12 w-12 p-0 shadow-lg shadow-primary/20"
+                className="h-13 px-6 shadow-xl shadow-primary/25 hover:scale-105 transition-transform"
               >
                 {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Send className="h-5 w-5" />}
               </Button>
             </div>
-            <p className="text-[10px] text-muted-foreground mt-3 text-center">
-              FarmaData AI utiliza exclusivamente los datos de la sesión actual para generar respuestas precisas.
-            </p>
+            <div className="flex justify-between items-center mt-4 px-2">
+              <p className="text-[10px] text-muted-foreground font-medium flex items-center gap-1">
+                <BrainCircuit className="h-3 w-3" />
+                Análisis basado exclusivamente en tus archivos cargados.
+              </p>
+            </div>
           </div>
         </CardContent>
       </Card>
