@@ -29,7 +29,6 @@ export function DashboardFilters() {
   const { data, filters, setFilters } = useDashboard();
   const [mounted, setMounted] = useState(false);
 
-  // Evitar errores de hidratación con fechas dinámicas
   useEffect(() => {
     setMounted(true);
   }, []);
@@ -57,11 +56,13 @@ export function DashboardFilters() {
   if (!mounted) return null;
 
   return (
-    <div className="flex flex-wrap items-center gap-4 mb-8 bg-white/50 p-4 rounded-2xl border border-primary/10 backdrop-blur-sm">
+    <div className="flex flex-wrap items-center gap-4 mb-8 bg-white/80 p-5 rounded-2xl border border-primary/10 backdrop-blur-md shadow-sm">
       <div className="flex items-center gap-2">
-        <MapPin className="text-primary h-5 w-5" />
+        <div className="p-2 bg-primary/5 rounded-lg">
+          <MapPin className="text-primary h-5 w-5" />
+        </div>
         <Select value={filters.sucursal} onValueChange={handleSucursalChange}>
-          <SelectTrigger className="w-[200px] h-11 bg-white border-primary/20 hover:border-primary transition-colors">
+          <SelectTrigger className="w-[220px] h-12 bg-white border-primary/20 hover:border-primary transition-all rounded-xl">
             <SelectValue placeholder="Todas las sucursales" />
           </SelectTrigger>
           <SelectContent>
@@ -76,14 +77,16 @@ export function DashboardFilters() {
       </div>
 
       <div className="flex items-center gap-2">
-        <CalendarIconLucide className="text-primary h-5 w-5" />
+        <div className="p-2 bg-primary/5 rounded-lg">
+          <CalendarIconLucide className="text-primary h-5 w-5" />
+        </div>
         <Popover>
           <PopoverTrigger asChild>
             <Button
               variant="outline"
-              className="w-[300px] h-11 justify-start text-left font-normal bg-white border-primary/20 hover:border-primary transition-colors"
+              className="w-[320px] h-12 justify-start text-left font-medium bg-white border-primary/20 hover:border-primary transition-all rounded-xl"
             >
-              <CalendarIcon className="mr-2 h-4 w-4" />
+              <CalendarIcon className="mr-2 h-4 w-4 text-primary/60" />
               {filters.dateRange.from ? (
                 filters.dateRange.to ? (
                   <>
@@ -94,11 +97,11 @@ export function DashboardFilters() {
                   format(filters.dateRange.from, "dd LLL y", { locale: es })
                 )
               ) : (
-                <span>Filtrar por rango de fechas</span>
+                <span className="text-muted-foreground">Rango de fechas (Ene - Dic 2025)</span>
               )}
             </Button>
           </PopoverTrigger>
-          <PopoverContent className="w-auto p-0" align="start">
+          <PopoverContent className="w-auto p-0 border-none shadow-2xl" align="start">
             <Calendar
               initialFocus
               mode="range"
@@ -108,7 +111,6 @@ export function DashboardFilters() {
               numberOfMonths={2}
               locale={es}
               showOutsideDays={true}
-              weekStartsOn={1} // Lunes como primer día de la semana
             />
           </PopoverContent>
         </Popover>
@@ -116,7 +118,7 @@ export function DashboardFilters() {
 
       <Button
         variant="ghost"
-        className="h-11 text-muted-foreground hover:text-destructive hover:bg-destructive/5 gap-2 transition-all"
+        className="h-12 px-6 text-muted-foreground hover:text-destructive hover:bg-destructive/5 gap-2 transition-all rounded-xl ml-auto"
         onClick={clearFilters}
       >
         <FilterX className="h-4 w-4" />
