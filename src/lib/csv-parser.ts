@@ -1,4 +1,3 @@
-
 export type FarmaData = {
   categories: any[];
   sucursales: any[];
@@ -45,11 +44,33 @@ export function validateReferentialIntegrity(data: FarmaData): string[] {
   const productIds = new Set(data.products.map(p => p.id_producto));
   const categoryIds = new Set(data.categories.map(c => c.id_categoria));
 
-  data.sales.forEach((sale, index) => {
-    if (!customerIds.has(sale.id_cliente)) errors.push(`Venta ${sale.id_venta}: Cliente ID ${sale.id_cliente} no existe.`);
-    if (!employeeIds.has(sale.id_empleado)) errors.push(`Venta ${sale.id_venta}: Empleado ID ${sale.id_empleado} no existe.`);
-    if (!sucursalIds.has(sale.id_sucursal)) errors.push(`Venta ${sale.id_venta}: Sucursal ID ${sale.id_sucursal} no existe.`);
-    if (!productIds.has(sale.id_producto)) errors.push(`Venta ${sale.id_venta}: Producto ID ${sale.id_producto} no existe.`);
+  // Omit nuls and validate references
+  data.sales = data.sales.filter((sale, index) => {
+    const hasNulls = !sale.id_venta || !sale.fecha || sale.subtotal === undefined || sale.subtotal === null || sale.subtotal === '';
+    
+    if (hasNulls) {
+      errors.push(`Venta fila ${index + 2}: Omitida por valores nulos en campos clave.`);
+      return false;
+    }
+
+    if (!customerIds.has(sale.id_cliente)) {
+      errors.push(`Venta ${sale.id_venta}: Cliente ID ${sale.id_cliente} no existe en clientes.csv.`);
+      return false;
+    }
+    if (!employeeIds.has(sale.id_empleado)) {
+      errors.push(`Venta ${sale.id_venta}: Empleado ID ${sale.id_empleado} no existe en empleados.csv.`);
+      return false;
+    }
+    if (!sucursalIds.has(sale.id_sucursal)) {
+      errors.push(`Venta ${sale.id_venta}: Sucursal ID ${sale.id_sucursal} no existe en sucursales.csv.`);
+      return false;
+    }
+    if (!productIds.has(sale.id_producto)) {
+      errors.push(`Venta ${sale.id_venta}: Producto ID ${sale.id_producto} no existe en productos.csv.`);
+      return false;
+    }
+    
+    return true;
   });
 
   data.products.forEach(p => {

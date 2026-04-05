@@ -4,8 +4,9 @@ import React, { useMemo } from 'react';
 import { useDashboard } from '../data-store';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, BarChart, Bar, Cell, ResponsiveContainer, PieChart, Pie } from 'recharts';
-import { TrendingUp, ShoppingBag, DollarSign, Wallet, ArrowUpRight, CreditCard } from 'lucide-react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, BarChart, Bar, Cell, ResponsiveContainer, PieChart, Pie, Tooltip } from 'recharts';
+import { TrendingUp, ShoppingBag, DollarSign, Wallet, ArrowUpRight, CreditCard, Table as TableIcon } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 
 const chartConfig = {
@@ -25,147 +26,166 @@ export function ExecutiveSummary() {
     const transactions = filteredSales.length;
     const avgTicket = transactions > 0 ? totalSales / transactions : 0;
     
-    // Monthly aggregation
-    const monthlyData: Record<string, number> = {};
+    // Total Margin calculation
+    const totalMargin = filteredSales.reduce((acc, s) => {
+      const prod = data?.products.find(p => p.id_producto === s.id_producto);
+      const cost = Number(prod?.costo) || 0;
+      const price = Number(s.precio_unitario) || Number(prod?.precio_venta) || 0;
+      return acc + ((price - cost) * Number(s.cantidad));
+    }, 0);
+
+    // Monthly aggregation for 2025
+    const months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    const monthlyMap: Record<string, number> = {};
+    months.forEach(m => monthlyMap[m] = 0);
+    
     filteredSales.forEach(s => {
       const date = new Date(s.fecha);
-      const month = isNaN(date.getTime()) 
-        ? 'Desconocido' 
-        : date.toLocaleDateString('es', { month: 'short' });
-      monthlyData[month] = (monthlyData[month] || 0) + (Number(s.subtotal) || 0);
+      if (!isNaN(date.getTime())) {
+        const monthLabel = date.toLocaleDateString('es', { month: 'short' }).toLowerCase().replace('.', '');
+        if (monthlyMap[monthLabel] !== undefined) {
+          monthlyMap[monthLabel] += Number(s.subtotal) || 0;
+        }
+      }
     });
-    const chartData = Object.entries(monthlyData).map(([name, total]) => ({ name, total }));
+    const monthlyChartData = months.map(m => ({ name: m.toUpperCase(), total: monthlyMap[m] }));
 
-    // Top Products
-    const productSales: Record<string, { name: string, qty: number, total: number }> = {};
+    // Sales by Branch
+    const branchSales: Record<string, number> = {};
+    filteredSales.forEach(s => {
+      const branch = data?.sucursales.find(b => b.id_sucursal === s.id_sucursal);
+      const name = branch?.nombre_sucursal || 'Desconocida';
+      branchSales[name] = (branchSales[name] || 0) + (Number(s.subtotal) || 0);
+    });
+    const branchChartData = Object.entries(branchSales).map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
+
+    // Sales by Category (Donut)
+    const categorySales: Record<string, number> = {};
     filteredSales.forEach(s => {
       const prod = data?.products.find(p => p.id_producto === s.id_producto);
-      const name = prod?.nombre_producto || 'Desconocido';
-      if (!productSales[name]) productSales[name] = { name, qty: 0, total: 0 };
-      productSales[name].qty += (Number(s.cantidad) || 0);
-      productSales[name].total += (Number(s.subtotal) || 0);
+      const cat = data?.categories.find(c => c.id_categoria === prod?.id_categoria);
+      const name = cat?.nombre_categoria || 'Otros';
+      categorySales[name] = (categorySales[name] || 0) + (Number(s.subtotal) || 0);
     });
-    const topProducts = Object.values(productSales).sort((a, b) => b.total - a.total).slice(0, 5);
+    const categoryChartData = Object.entries(categorySales).map(([name, value]) => ({ name, value }));
 
-    // Payment Methods
-    const paymentMethods: Record<string, number> = {};
-    filteredSales.forEach(s => {
-      const method = s.metodo_pago || 'Otro';
-      paymentMethods[method] = (paymentMethods[method] || 0) + (Number(s.subtotal) || 0);
-    });
-    const paymentData = Object.entries(paymentMethods).map(([name, value]) => ({ name, value }));
+    // Latest Transactions
+    const latestTransactions = [...filteredSales].sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime()).slice(0, 10);
 
-    // Top Customers
-    const customerSales: Record<string, { name: string, total: number, count: number }> = {};
-    filteredSales.forEach(s => {
-      const customer = data?.customers.find(c => c.id_cliente === s.id_cliente);
-      const name = customer?.nombre_cliente || 'Anónimo';
-      if (!customerSales[name]) customerSales[name] = { name, total: 0, count: 0 };
-      customerSales[name].total += (Number(s.subtotal) || 0);
-      customerSales[name].count += 1;
-    });
-    const topCustomers = Object.values(customerSales).sort((a, b) => b.total - a.total).slice(0, 5);
-
-    return { totalSales, transactions, avgTicket, chartData, topProducts, paymentData, topCustomers };
+    return { totalSales, transactions, avgTicket, totalMargin, monthlyChartData, branchChartData, categoryChartData, latestTransactions };
   }, [data, filteredSales]);
 
   const formatter = new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 });
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
+      {/* 4 KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <KPICard title="Ventas Totales" value={formatter.format(metrics.totalSales)} icon={<DollarSign />} color="bg-primary" />
         <KPICard title="Transacciones" value={metrics.transactions.toLocaleString()} icon={<ShoppingBag />} color="bg-secondary" />
+        <KPICard title="Margen de Ganancia" value={formatter.format(metrics.totalMargin)} icon={<TrendingUp />} color="bg-green-600" />
         <KPICard title="Ticket Promedio" value={formatter.format(metrics.avgTicket)} icon={<Wallet />} color="bg-accent" />
-        <KPICard title="Crecimiento Est." value="+12.5%" icon={<TrendingUp />} color="bg-green-600" subValue="vs mes anterior" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Line Chart: Evolution */}
         <Card className="lg:col-span-2 border-none shadow-sm bg-white overflow-hidden">
           <CardHeader>
-            <CardTitle>Evolución de Ventas</CardTitle>
-            <CardDescription>Ingresos mensuales del periodo seleccionado</CardDescription>
+            <CardTitle>Evolución Ventas 2025</CardTitle>
+            <CardDescription>Ingresos mensuales proyectados y reales</CardDescription>
           </CardHeader>
           <CardContent>
             <ChartContainer config={chartConfig} className="h-[350px] w-full">
-              <LineChart data={metrics.chartData}>
+              <LineChart data={metrics.monthlyChartData}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{fill: '#94a3b8'}} />
                 <YAxis axisLine={false} tickLine={false} tick={{fill: '#94a3b8'}} tickFormatter={(val) => `$${(val / 1000000).toFixed(1)}M`} />
-                <ChartTooltip content={<ChartTooltipContent />} />
+                <Tooltip content={<ChartTooltipContent />} />
                 <Line type="monotone" dataKey="total" stroke="hsl(var(--primary))" strokeWidth={4} dot={{ r: 6, fill: "hsl(var(--primary))", strokeWidth: 2, stroke: "#fff" }} />
               </LineChart>
             </ChartContainer>
           </CardContent>
         </Card>
 
+        {/* Donut Chart: Categories */}
         <Card className="border-none shadow-sm bg-white">
           <CardHeader>
-            <CardTitle>Top 5 Productos</CardTitle>
-            <CardDescription>Por volumen de ingresos</CardDescription>
+            <CardTitle>Ventas por Categoría</CardTitle>
+            <CardDescription>Distribución porcentual</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-6">
-              {metrics.topProducts.map((p, idx) => (
-                <div key={idx} className="flex items-center justify-between group">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 flex items-center justify-center rounded-lg bg-primary/10 text-primary font-bold">{idx + 1}</div>
-                    <div>
-                      <p className="font-semibold text-sm leading-none mb-1">{p.name}</p>
-                      <p className="text-xs text-muted-foreground">{p.qty} unidades</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-sm">{formatter.format(p.total)}</p>
-                  </div>
-                </div>
-              ))}
+          <CardContent className="h-[350px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie data={metrics.categoryChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={70} outerRadius={100} paddingAngle={5}>
+                  {metrics.categoryChartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip formatter={(val: number) => formatter.format(val)} />
+              </PieChart>
+            </ResponsiveContainer>
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+               {metrics.categoryChartData.map((c, i) => (
+                 <div key={i} className="flex items-center gap-1 text-[10px] font-medium">
+                   <div className="w-2 h-2 rounded-full" style={{backgroundColor: COLORS[i % COLORS.length]}} />
+                   {c.name}
+                 </div>
+               ))}
             </div>
           </CardContent>
         </Card>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Bar Chart: Branches */}
         <Card className="border-none shadow-sm bg-white">
           <CardHeader>
-            <CardTitle>Métodos de Pago</CardTitle>
-            <CardDescription>Distribución por tipo de pago</CardDescription>
+            <CardTitle>Ingresos por Sucursal</CardTitle>
+            <CardDescription>Comparativa entre puntos de venta</CardDescription>
           </CardHeader>
-          <CardContent className="h-[300px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie data={metrics.paymentData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={100} fill="#8884d8" label={({name, percent}) => `${name} ${(percent * 100).toFixed(0)}%`}>
-                  {metrics.paymentData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
+          <CardContent>
+            <ChartContainer config={chartConfig} className="h-[300px] w-full">
+              <BarChart data={metrics.branchChartData}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis dataKey="name" axisLine={false} tickLine={false} />
+                <YAxis axisLine={false} tickLine={false} tickFormatter={(val) => `$${(val / 1000).toFixed(0)}k`} />
+                <Tooltip content={<ChartTooltipContent />} />
+                <Bar dataKey="total" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ChartContainer>
           </CardContent>
         </Card>
 
-        <Card className="border-none shadow-sm bg-white">
+        {/* Table: Latest Transactions */}
+        <Card className="border-none shadow-sm bg-white overflow-hidden">
           <CardHeader>
-            <CardTitle>Top Clientes</CardTitle>
-            <CardDescription>Clientes con mayor inversión acumulada</CardDescription>
+            <CardTitle className="flex items-center gap-2">
+              <TableIcon className="h-5 w-5 text-primary" />
+              Últimas Transacciones
+            </CardTitle>
+            <CardDescription>Detalle de los 10 registros más recientes</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-6">
-              {metrics.topCustomers.map((c, idx) => (
-                <div key={idx} className="flex items-center justify-between group">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 flex items-center justify-center rounded-full bg-secondary/10 text-secondary font-bold">C</div>
-                    <div>
-                      <p className="font-semibold text-sm leading-none mb-1">{c.name}</p>
-                      <p className="text-xs text-muted-foreground">{c.count} transacciones</p>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-sm text-primary">{formatter.format(c.total)}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-primary/5">
+                  <TableHead className="text-xs">Fecha</TableHead>
+                  <TableHead className="text-xs">Producto</TableHead>
+                  <TableHead className="text-xs text-right">Monto</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {metrics.latestTransactions.map((t, idx) => (
+                  <TableRow key={idx}>
+                    <TableCell className="text-xs">{t.fecha}</TableCell>
+                    <TableCell className="text-xs font-medium">
+                      {data?.products.find(p => p.id_producto === t.id_producto)?.nombre_producto || t.id_producto}
+                    </TableCell>
+                    <TableCell className="text-xs text-right font-bold text-primary">{formatter.format(t.subtotal)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </CardContent>
         </Card>
       </div>
@@ -173,9 +193,9 @@ export function ExecutiveSummary() {
   );
 }
 
-function KPICard({ title, value, icon, color, subValue }: { title: string, value: string, icon: React.ReactNode, color: string, subValue?: string }) {
+function KPICard({ title, value, icon, color }: { title: string, value: string, icon: React.ReactNode, color: string }) {
   return (
-    <Card className="border-none shadow-sm bg-white overflow-hidden relative group">
+    <Card className="border-none shadow-sm bg-white overflow-hidden relative group transition-all hover:shadow-md">
       <div className={cn("absolute top-0 right-0 w-16 h-16 opacity-10 flex items-center justify-center -translate-y-4 translate-x-4 rounded-full", color)}>
         {React.isValidElement(icon) && React.cloneElement(icon as React.ReactElement, { className: "w-12 h-12" })}
       </div>
@@ -184,17 +204,11 @@ function KPICard({ title, value, icon, color, subValue }: { title: string, value
           <div className={cn("p-2 rounded-lg text-white", color)}>
             {React.isValidElement(icon) && React.cloneElement(icon as React.ReactElement, { className: "h-4 w-4" })}
           </div>
-          <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">{title}</span>
+          <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{title}</span>
         </div>
       </CardHeader>
       <CardContent>
-        <div className="text-2xl font-bold tracking-tight mb-1">{value}</div>
-        {subValue && (
-          <div className="flex items-center gap-1 text-xs text-green-600 font-medium">
-            <ArrowUpRight className="h-3 w-3" />
-            {subValue}
-          </div>
-        )}
+        <div className="text-2xl font-bold tracking-tight">{value}</div>
       </CardContent>
     </Card>
   );
