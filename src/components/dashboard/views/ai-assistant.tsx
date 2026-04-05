@@ -18,7 +18,7 @@ type Message = {
 };
 
 export function AIAssistant() {
-  const { data, filteredSales } = useDashboard();
+  const { data, filteredSales, filters } = useDashboard();
   const [messages, setMessages] = useState<Message[]>([
     { id: '1', role: 'assistant', content: '¡Hola! Soy tu asistente de FarmaData. Puedo responder preguntas sobre los datos cargados actualmente. ¿En qué puedo ayudarte hoy?' }
   ]);
@@ -41,15 +41,48 @@ export function AIAssistant() {
     setLoading(true);
 
     try {
-      // Prepare a context-rich data string for the AI
+      // Calculate more detailed context for the AI
+      const branchMetrics = data.sucursales.map(s => {
+        const branchSales = filteredSales.filter(sale => String(sale.id_sucursal) === String(s.id_sucursal));
+        return {
+          nombre: s.nombre_sucursal,
+          total_ventas: branchSales.reduce((acc, sale) => acc + (Number(sale.subtotal) || 0), 0),
+          transacciones: branchSales.length
+        };
+      });
+
+      const categoryMetrics = data.categories.map(c => {
+        const catProducts = data.products.filter(p => String(p.id_categoria) === String(c.id_categoria));
+        const catProductIds = new Set(catProducts.map(p => p.id_producto));
+        const catSales = filteredSales.filter(sale => catProductIds.has(sale.id_producto));
+        return {
+          nombre: c.nombre_categoria,
+          total_ventas: catSales.reduce((acc, sale) => acc + (Number(sale.subtotal) || 0), 0)
+        };
+      });
+
+      const topProducts = data.products.map(p => {
+        const pSales = filteredSales.filter(sale => String(sale.id_producto) === String(p.id_producto));
+        return {
+          nombre: p.nombre_producto,
+          total_ventas: pSales.reduce((acc, sale) => acc + (Number(sale.subtotal) || 0), 0),
+          cantidad: pSales.reduce((acc, sale) => acc + (Number(sale.cantidad) || 0), 0)
+        };
+      }).sort((a, b) => b.total_ventas - a.total_ventas).slice(0, 10);
+
       const summaryContext = {
-        totalVentas: filteredSales.reduce((acc, s) => acc + s.subtotal, 0),
-        cantidadTransacciones: filteredSales.length,
-        cantidadProductos: data.products.length,
-        cantidadSucursales: data.sucursales.length,
-        sucursales: data.sucursales.map(s => s.nombre_sucursal),
-        productosPopulares: data.products.slice(0, 5).map(p => p.nombre_producto),
-        categorias: data.categories.map(c => c.nombre_categoria)
+        resumen_general: {
+          ventas_totales: filteredSales.reduce((acc, s) => acc + (Number(s.subtotal) || 0), 0),
+          transacciones: filteredSales.length,
+          filtro_sucursal_actual: filters.sucursal === 'all' ? 'Todas' : data.sucursales.find(s => String(s.id_sucursal) === filters.sucursal)?.nombre_sucursal
+        },
+        metricas_por_sucursal: branchMetrics,
+        metricas_por_categoria: categoryMetrics,
+        productos_mas_vendidos: topProducts,
+        periodo: {
+          desde: filters.dateRange.from?.toLocaleDateString() || 'No definido',
+          hasta: filters.dateRange.to?.toLocaleDateString() || 'No definido'
+        }
       };
 
       const response = await aiDataQuery({
